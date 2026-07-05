@@ -1,8 +1,12 @@
 import json
 import requests
 import pandas as pd
+import os
+from dotenv import load_dotenv
 
-HEADERS = {"User-Agent": "Adam YourLastName your.email@example.com"}
+load_dotenv()
+
+HEADERS = {"User-Agent": os.getenv("EDGAR_USER_AGENT")}
 
 _ticker_data = None
 

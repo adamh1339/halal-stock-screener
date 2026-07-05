@@ -6,8 +6,8 @@ from src.ingest.market_data import get_price_and_shares, get_market_cap
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = PROJECT_ROOT / "data" / "raw"
 
-DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebt", "DebtCurrent", "LongTermDebtAndCapitalLeaseObligations"]
-CASH_TAGS = ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"]
+DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebt", "DebtCurrent", "LongTermDebtAndCapitalLeaseObligations", "LongTermDebtCurrent", "DebtInstrumentCarryingAmount"]
+CASH_TAGS = ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"]
 
 def get_tag_value(facts: dict, tag_candidates: list, unit="USD") -> pd.DataFrame:
     us_gaap = facts["facts"].get("us-gaap", {})
@@ -23,7 +23,8 @@ def clean_quarterly(df: pd.DataFrame) -> pd.DataFrame:
         return df
     df = df[df["form"].isin(["10-Q", "10-K"])].copy()
     df["end"] = pd.to_datetime(df["end"])
-    df = df.sort_values("end").drop_duplicates(subset="end", keep="last")
+    df["filed"] = pd.to_datetime(df["filed"])
+    df = df.sort_values(["end", "filed"]).drop_duplicates(subset="end", keep="last")
     return df[["end", "val"]].reset_index(drop=True)
 
 def build_company_dataset(ticker: str) -> pd.DataFrame:
