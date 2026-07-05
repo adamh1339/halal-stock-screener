@@ -1,4 +1,5 @@
-﻿venv/
+﻿MD/
+venv/
 data/raw/
 .env
 __pycache__/
