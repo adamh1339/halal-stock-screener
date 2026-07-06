@@ -8,7 +8,7 @@ def normalize_datetime_index(df_or_series):
     return obj.sort_index()
 
 def adjust_shares_for_splits(shares_series: pd.Series, splits: pd.Series) -> pd.Series:
-    adjusted = shares_series.copy()
+    adjusted = shares_series.astype("float64")
     for split_date, ratio in splits.items():
         mask = adjusted.index < split_date
         adjusted.loc[mask] = adjusted.loc[mask] * ratio
@@ -31,7 +31,10 @@ def get_price_and_shares(ticker: str, earliest_date) -> tuple:
         splits.index = splits.index.tz_localize(None)
 
     price_history = normalize_datetime_index(t.history(start=earliest_date.strftime("%Y-%m-%d")))
+    price_history = price_history[~price_history.index.duplicated(keep="last")]
+
     shares_outstanding = normalize_datetime_index(t.get_shares_full(start=earliest_date.strftime("%Y-%m-%d")))
     shares_outstanding = adjust_shares_for_splits(shares_outstanding, splits)
+    shares_outstanding = shares_outstanding[~shares_outstanding.index.duplicated(keep="last")]
 
     return price_history, shares_outstanding
