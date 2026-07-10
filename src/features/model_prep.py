@@ -51,3 +51,44 @@ def time_based_split(df: pd.DataFrame, date_col: str = "end", quantile: float = 
     train_df = df[df[date_col] <= cutoff_date]
     test_df = df[df[date_col] > cutoff_date]
     return train_df, test_df, cutoff_date
+
+
+REGRESSION_FEATURES = [
+    "debt_ratio",
+    "debt_ratio_qoq_change",
+    "debt_ratio_rolling_vol",
+    "market_cap_qoq_change",
+]
+REGRESSION_TARGET = "debt_ratio_next"
+
+
+def prepare_regression_frame(panel: pd.DataFrame) -> pd.DataFrame:
+    """Filter and feature-engineer the persisted compliance panel for the
+    ratio-level regression target (predict next quarter's actual debt_ratio,
+    not a binarized flip label).
+
+    - Drops excluded_business_activity rows: the SIC gate overrides the ratio
+      check for them regardless of what debt_ratio does, so their trajectory
+      isn't relevant to the compliance-conclusion use case this feeds into.
+    - Target is `debt_ratio` shifted -1 *within each ticker*, sorted by `end`
+      -- next quarter's actual ratio, not a change/delta. A company's last
+      tracked quarter has no "next" value, so it's dropped (NaN target).
+    - `is_currently_non_compliant` is intentionally excluded from
+      REGRESSION_FEATURES: it's a coarse binary derived from the very
+      quantity (debt_ratio) already in the feature set at full precision --
+      redundant here the same way debt_ratio - AAOIFI_THRESHOLD was for the
+      classifier.
+    - Same inf/NaN handling as prepare_model_frame: drop rather than fill,
+      since there's no principled fabricated value for "not enough history"
+      or "prior debt_ratio was ~0".
+    """
+    df = panel[panel["compliance_status"] != "excluded_business_activity"].copy()
+    df = df.sort_values(["ticker", "end"])
+    df[REGRESSION_TARGET] = df.groupby("ticker")["debt_ratio"].shift(-1)
+
+    cols = REGRESSION_FEATURES + [REGRESSION_TARGET]
+    df = df.dropna(subset=cols)
+    inf_mask = np.isinf(df[cols]).any(axis=1)
+    df = df[~inf_mask]
+
+    return df.reset_index(drop=True)

@@ -67,6 +67,7 @@ def build_company_dataset(ticker: str) -> pd.DataFrame:
     merged = merged.sort_values("end").reset_index(drop=True)
     merged["debt_ratio_qoq_change"] = merged["debt_ratio"].pct_change()
     merged["debt_ratio_rolling_vol"] = merged["debt_ratio"].rolling(4).std()
+    merged["market_cap_qoq_change"] = merged["market_cap"].pct_change()
 
     merged["ticker"] = ticker
     return merged
